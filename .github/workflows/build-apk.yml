@@ -1,0 +1,72 @@
+name: Build Arabity APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: platform-tools platforms;android-34 platforms;android-35 build-tools;34.0.0
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -lh "$APK"
+          AAPT="$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          "$AAPT" dump badging "$APK" | grep -E "^(package|application|launchable-activity)"
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabity-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Arabity v1.0.0 — عربيتي
+          body: |
+            عربيتي v1.0.0 — تتبّع استهلاك العربية وصيانتها:
+
+            - ملف العربية: اسم وسعة تانك وقراءة عداد — لأي عربية.
+            - تسجيل التفويلات: التاريخ والعداد واللترات والسعر، كاملة أو جزئية، مع اسم المحطة.
+            - الاستهلاك الحقيقي كم/لتر من التفويلات الكاملة: متوسط وأفضل وآخر تفويلة.
+            - التكلفة: تكلفة الكيلو، مصروف الشهر، وإجمالي المصروف.
+            - عدّاد دائري على شكل عدّاد سرعة للمدى المتبقي والبنزين في التانك.
+            - تذكير الصيانة: زيت وفلاتر وبوجيهات وتيل فرامل وغيرها، بالكيلومترات والتاريخ، وزرار "تمت الصيانة".
+            - سجل تفويلات كامل مع تعديل وحذف.
+
+            تصميم داكن فحمي مع كهرماني، واجهة عربية RTL، وكل البيانات على الجهاز — من غير إنترنت ولا إعلانات.
+
+            ثبّت ملف app-debug.apk وجرّب: عرّف عربيتك وسجّل أول تفويلة.
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
